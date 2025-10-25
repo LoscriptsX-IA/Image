@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solution d'Analyse d'Image</title>
+    <style>
+        :root {
+            /* ... (variables CSS inchangées) ... */
+            --background-color: #202124;
+            --surface-color: #303134;
+            --button-bg-color: #3c4043;
+            --button-bg-hover: #4a4d50;
+            --border-color: #444746;
+            --text-color-primary: #e8eaed;
+            --text-color-secondary: #bdc1c6;
+            --accent-color: #8ab4f8;
+            --accent-color-hover: #a8c7fa;
+            --accent-text-color: #202124;
+            --error-bg: #2d1a1a;
+            --error-text: #f28b82;
+            --font-family: 'Roboto', 'Arial', sans-serif;
+            --transition-speed: 0.4s;
+            --border-radius-main: 12px;
+            --border-radius-btn: 24px;
+            --shadow-1: 0 2px 4px rgba(0,0,0,0.2);
+            --shadow-2: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        html, body { 
+            height: 100%;
+            overflow: hidden; 
+        }
+
+        body {
+            background-color: #000;
+            color: var(--text-color-primary);
+            font-family: var(--font-family);
+            display: grid;
+            grid-template-rows: 1fr auto;
+            height: 100%;
+            line-height: 1.5;
+        }
+        
+        button, a, label {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            outline: none;
+            cursor: pointer;
+            font-family: var(--font-family);
+            border: none;
+            text-decoration: none;
+        }
+
+        /* --- Écran principal (inchangé) --- */
+        #main-content {
+            transition: transform var(--transition-speed) ease-in-out, opacity var(--transition-speed) ease-in-out;
+            background-color: #000;
+            z-index: 10;
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            align-items: flex-start; 
+            padding-top: 5vh; 
+            justify-content: center;
+            overflow-y: auto;
+            padding: 16px;
+            padding-top: 5vh; 
+        }
+        #main-content.slide-down { 
+            transform: translateY(100%);
+            opacity: 0;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px; 
+        }
+
+        /* Bouton Générer (inchangé) */
+        .header-actions {
+            width: 100%;
+            display: flex;
+            justify-content: flex-end;
+        }
+        .btn-generate {
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #fff;
+            border-radius: 20px;
+            border: none;
+            cursor: pointer;
+            background: linear-gradient(135deg, #a855f7 10%, #d946ef 40%, #ec4899 70%, #f97316 100%);
+            background-size: 200% 200%;
+            animation: gradient-animation 4s ease infinite;
+            transition: transform 0.2s;
+            box-shadow: var(--shadow-1);
+        }
+        .btn-generate:hover { transform: scale(1.05); }
+        @keyframes gradient-animation {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        /* Aperçu Caméra Placeholder (inchangé) */
+        #camera-preview-placeholder {
+            width: 100%;
+            aspect-ratio: 4 / 5;
+            background-color: var(--surface-color);
+            border-radius: var(--border-radius-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            position: relative;
+        }
+        
+        #placeholder-icon {
+            width: 100px;
+            height: 100px;
+            fill: var(--text-color-primary);
+            opacity: 0.1;
+        }
+        
+        /* === MODIFICATION ICI === */
+        #preview-image {
+            display: none;
+            /* Remplacé width/height 100% par max-width/max-height */
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            /* Ajout pour forcer l'accélération GPU et stabiliser le rendu */
+            transform: translateZ(0); 
+        }
+
+        /* Carrousel (inchangé) */
+        .carousel-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background-color: rgba(48, 49, 52, 0.7);
+            color: var(--text-color-primary);
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 1;
+            display: none;
+        }
+        .carousel-btn:hover { background-color: rgba(74, 77, 80, 0.9); }
+        .carousel-btn.prev { left: 10px; }
+        .carousel-btn.next { right: 10px; }
+
+        /* ... (styles .main-actions-container, .select-button, .error-message inchangés) ... */
+        .main-actions-container { display: flex; gap: 16px; width: 100%; }
+        .select-button { display: inline-flex; align-items: center; justify-content: center; width: 100%; flex-grow: 1; flex-basis: 0; padding: 12px 24px; background-color: var(--accent-color); color: var(--accent-text-color); border-radius: var(--border-radius-btn); font-size: 14px; font-weight: 500; transition: background-color 0.2s; box-shadow: var(--shadow-1); gap: 10px; white-space: nowrap; }
+        .select-button svg { width: 20px; height: 20px; fill: currentColor; flex-shrink: 0; }
+        .select-button:hover { background-color: var(--accent-color-hover); }
+        .select-button.secondary { background-color: var(--button-bg-color); color: var(--text-color-primary); }
+        .select-button.secondary:hover { background-color: var(--button-bg-hover); }
+        .error-message { display: none; background-color: var(--error-bg); color: var(--error-text); padding: 12px 16px; border-radius: 8px; font-size: 14px; border: 1px solid var(--error-text); text-align: center; width: 100%; }
+
+        /* ... (styles #camera-interface et ses enfants inchangés) ... */
+        #camera-interface { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #000; transform: translateY(-100%); transition: transform var(--transition-speed) ease-in-out; z-index: 20; }
+        #camera-interface.slide-up { transform: translateY(0); }
+        #camera-feed, #photo-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+        #photo-canvas { display: none; z-index: 22; }
+        #camera-feed { z-index: 21; }
+        .camera-overlay { position: relative; z-index: 23; height: 100%; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0) 25%, rgba(0,0,0,0) 75%, rgba(0,0,0,0.5) 100%); }
+        .camera-header { padding: 16px; }
+        .back-arrow svg { width: 24px; height: 24px; fill: var(--text-color-primary); filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
+        .camera-controls { display: flex; justify-content: center; align-items: center; padding: 24px; min-height: 120px; position: relative; }
+        .shutter-button { width: 70px; height: 70px; border-radius: 50%; background-color: transparent; border: 4px solid rgba(255, 255, 255, 0.9); position: relative; transition: transform 0.2s; }
+        .shutter-button:active { transform: scale(0.95); }
+        .shutter-button::after { content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 54px; height: 54px; background-color: #fff; border-radius: 50%; }
+        .send-button, .switch-camera-btn { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: background-color 0.2s, transform 0.2s; }
+        .send-button:active, .switch-camera-btn:active { transform: translateY(-50%) scale(0.9); }
+        .send-button { display: none; background-color: var(--accent-color); box-shadow: var(--shadow-1); }
+        .send-button svg { width: 24px; height: 24px; fill: var(--accent-text-color); }
+        .switch-camera-btn { background-color: rgba(60, 64, 67, 0.8); }
+        .switch-camera-btn svg { width: 28px; height: 28px; fill: var(--text-color-primary); }
+        
+
+        /* --- Barre de Saisie (inchangée) --- */
+        #chat-input-bar {
+            grid-row: 2;
+            padding: 8px 12px 16px 12px;
+            z-index: 30;
+            background-color: #000;
+        }
+        
+        .input-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background-color: var(--background-color);
+            border-radius: 50px;
+            padding: 8px 12px;
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            box-shadow: var(--shadow-1);
+        }
+        .input-container input[type="text"] {
+            flex-grow: 1; border: none; outline: none;
+            background: transparent;
+            color: var(--text-color-primary);
+            font-size: 16px; 
+            padding: 4px 0;
+            padding-left: 8px; 
+        }
+        .input-container input[type="text"]::placeholder {
+            color: var(--text-color-secondary); opacity: 1;
+        }
+        .input-btn {
+            background: transparent; border: none;
+            padding: 6px; display: flex;
+            align-items: center; justify-content: center;
+            border-radius: 50%;
+            transition: background-color 0.2s;
+            flex-shrink: 0;
+        }
+        .input-btn:hover { background-color: var(--button-bg-hover); }
+        .input-btn svg { width: 24px; height: 24px; }
+        .input-btn svg path { fill: #FFFFFF !important; }
+        .input-btn.primary { background-color: var(--button-bg-color); padding: 8px; }
+        .input-btn.primary:hover { background-color: var(--button-bg-hover); }
+
+        .chat-default-buttons {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Animations de chargement (inchangé) */
+        #page-loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none; /* 'flex' via JS */
+            align-items: center; justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.3s;
+        }
+        .loader {
+            width: 48px; height: 48px;
+            border: 5px solid var(--border-color);
+            border-bottom-color: var(--accent-color);
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .loader.is-loading {
+            animation: rotation 1s linear infinite;
+        }
+        
+        @keyframes rotation { 
+            0% { transform: rotate(0deg); } 
+            100% { transform: rotate(360deg); } 
+        }
+        
+        /* Loader pour l'aperçu */
+        #preview-loader {
+            display: none;
+            position: absolute;
+            z-index: 2; /* S'affiche au-dessus de l'icône/image */
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="page-wrapper">
+        <div id="main-content">
+            <div class="app-container">
+
+                <div class="header-actions">
+                    <button id="generate-image-btn" class="btn-generate">Générer une image</button>
+                </div>
+                
+                <div id="error-message" class="error-message"></div>
+
+                <div id="camera-preview-placeholder">
+                    <svg id="placeholder-icon" viewBox="0 0 24 24"><path d="M19.5,5H17l-1.5-2h-7L7,5H4.5C3.67,5,3,5.67,3,6.5v11C3,18.33,3.67,19,4.5,19h15c0.83,0,1.5-0.67,1.5-1.5v-11 C21,5.67,20.33,5,19.5,5z M12,16c-2.76,0-5-2.24-5-5s2.24-5,5-5s5,2.24,5,5S14.76,16,12,16z M12,8c-1.66,0-3,1.34-3,3s1.34,3,3,3 s3-1.34,3-3S13.66,8,12,8z"/></svg>
+                    
+                    <img id="preview-image" src="" alt="Aperçu de l'image">
+                
+                    <span id="preview-loader" class="loader"></span>
+
+                    <button id="prev-image-btn" class="carousel-btn prev" aria-label="Image précédente">&lt;</button>
+                    <button id="next-image-btn" class="carousel-btn next" aria-label="Image suivante">&gt;</button>
+                </div>
+
+                <input type="file" id="file-upload" accept="image/*" hidden multiple>
+
+                <div class="main-actions-container">
+                    <button id="open-camera-btn" class="select-button">
+                        <svg viewBox="0 0 24 24"><path d="M19.5,5H17l-1.5-2h-7L7,5H4.5C3.67,5,3,5.67,3,6.5v11C3,18.33,3.67,19,4.5,19h15c0.83,0,1.5-0.67,1.5-1.5v-11 C21,5.67,20.33,5,19.5,5z M12,16c-2.76,0-5-2.24-5-5s2.24-5,5-5s5,2.24,5,5S14.76,16,12,16z M12,8c-1.66,0-3,1.34-3,3s1.34,3,3,3 s3-1.34,3-3S13.66,8,12,8z"/></svg>
+                        Appareil photo
+                    </button>
+                    
+                     <label for="file-upload" class="select-button secondary">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"></path></svg>
+                        Importer
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div id="camera-interface">
+            <video id="camera-feed" autoplay playsinline></video>
+            <canvas id="photo-canvas"></canvas>
+            <div class="camera-overlay">
+                <div class="camera-header">
+                     <a href="#" id="close-camera-btn" class="back-arrow" aria-label="Fermer l'appareil photo">
+                        <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"></path></svg>
+                    </a>
+                </div>
+                <div class="camera-controls">
+                    <button id="shutter-button" class="shutter-button" aria-label="Prendre une photo"></button>
+                    <button id="send-button" class="send-button" aria-label="Envoyer">
+                        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path></svg>
+                    </button>
+                    <a href="#" id="switch-camera-btn" class="switch-camera-btn" aria-label="Changer de caméra">
+                        <svg viewBox="0 0 24 24">
+                           <path d="M19 8l-4 4h3c0 3.31-2.69 6-6 6-1.01 0-1.97-.25-2.8-.7l-1.46 1.46C8.97 19.54 10.43 20 12 20c4.42 0 8-3.58 8-8h3l-4-4zM6 12c0-3.31 2.69-6 6-6 1.01 0 1.97.25 2.8-.7l1.46-1.46C15.03 4.46 13.57 4 12 4c-4.42 0-8 3.58-8 8H1l4 4 4-4H6z"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div> 
+    
+    <footer id="chat-input-bar">
+        <div class="input-container">
+            <input type="text" id="chat-text-input" placeholder="Poser une question">
+            
+            <div id="chat-default-buttons" class="chat-default-buttons">
+                <button class="input-btn" aria-label="Utiliser le micro">
+                    <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.49 6-3.31 6-6.72h-1.7z"></path></svg>
+                </button>
+                <button class="input-btn primary" aria-label="Recherche vocale">
+                    <svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 10h3v4H5zm4-3h3v10H9zm4-3h3v16h-3zm4 3h3v10h-3z"></path></svg>
+                </button>
+            </div>
+
+            <button id="send-chat-btn" class="input-btn primary" aria-label="Envoyer" style="display: none;">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path></svg>
+            </button>
+        </div>
+    </footer>
+
+    <div id="page-loader">
+        <span class="loader"></span>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Éléments de la caméra (inchangés)
+            const openCameraBtn = document.getElementById('open-camera-btn');
+            const closeCameraBtn = document.getElementById('close-camera-btn');
+            const switchCameraBtn = document.getElementById('switch-camera-btn');
+            const mainContent = document.getElementById('main-content');
+            const cameraInterface = document.getElementById('camera-interface');
+            const videoElement = document.getElementById('camera-feed');
+            const photoCanvas = document.getElementById('photo-canvas');
+            const shutterButton = document.getElementById('shutter-button');
+            const sendButton = document.getElementById('send-button');
+            const errorMsg = document.getElementById('error-message');
+
+            // Éléments pour l'import d'image (inchangés)
+            const fileUploadInput = document.getElementById('file-upload');
+            const placeholderIcon = document.getElementById('placeholder-icon');
+            const previewImage = document.getElementById('preview-image');
+            const prevBtn = document.getElementById('prev-image-btn');
+            const nextBtn = document.getElementById('next-image-btn');
+            
+            // Éléments de la barre de saisie (inchangés)
+            const chatTextInput = document.getElementById('chat-text-input');
+            const chatDefaultButtons = document.getElementById('chat-default-buttons');
+            const sendChatBtn = document.getElementById('send-chat-btn');
+
+            // Éléments de chargement (inchangés)
+            const pageLoader = document.getElementById('page-loader');
+            const previewLoader = document.getElementById('preview-loader');
+
+            // Variables pour la caméra (inchangées)
+            let stream = null;
+            let videoDevices = [];
+            let currentDeviceIndex = 0;
+            
+            // Variables pour le carrousel (inchangées)
+            let preloadedImageUrls = [];
+            let currentImageIndex = 0;
+
+            // --- Logique Caméra (inchangée) ---
+            
+            const stopCamera = () => {
+                if (stream) {
+                    stream.getTracks().forEach(track => track.stop());
+                    stream = null;
+                }
+            };
+            
+            const resetCameraView = () => {
+                videoElement.style.display = 'block';
+                photoCanvas.style.display = 'none';
+                shutterButton.style.display = 'block';
+                switchCameraBtn.style.display = 'flex';
+                sendButton.style.display = 'none';
+                if (videoElement.paused) videoElement.play();
+            };
+
+            const startCamera = async () => {
+                pageLoader.style.display = 'flex'; 
+                pageLoader.querySelector('.loader').classList.add('is-loading'); 
+                stopCamera();
+                errorMsg.style.display = 'none';
+                try {
+                    if (videoDevices.length === 0) {
+                        const devices = await navigator.mediaDevices.enumerateDevices();
+                        videoDevices = devices.filter(device => device.kind === 'videoinput');
+                        if (videoDevices.length === 0) throw new Error('Aucun appareil photo détecté.');
+                    }
+                    
+                    const deviceId = videoDevices[currentDeviceIndex % videoDevices.length].deviceId;
+                    
+                    const constraints = { video: { deviceId: { exact: deviceId } } };
+                    stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    videoElement.srcObject = stream;
+                    await videoElement.play();
+
+                    pageLoader.style.display = 'none'; 
+                    pageLoader.querySelector('.loader').classList.remove('is-loading'); 
+                    resetCameraView();
+                    return true;
+                } catch (err) {
+                    console.error("Erreur d'accès à la caméra:", err);
+                    errorMsg.textContent = "Impossible d'accéder à la caméra. Vérifiez les autorisations.";
+                    errorMsg.style.display = 'block';
+                    pageLoader.style.display = 'none'; 
+                    pageLoader.querySelector('.loader').classList.remove('is-loading'); 
+                    return false;
+                }
+            };
+
+            openCameraBtn.addEventListener('click', async () => {
+                const hasCameraAccess = await startCamera();
+                if (hasCameraAccess) {
+                    mainContent.classList.add('slide-down');
+                    cameraInterface.classList.add('slide-up');
+                }
+            });
+
+            closeCameraBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                stopCamera(); 
+                mainContent.classList.remove('slide-down');
+                cameraInterface.classList.remove('slide-up');
+            });
+
+            switchCameraBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (videoDevices.length > 1) {
+                    currentDeviceIndex++;
+                    startCamera(); 
+                }
+            });
+
+            shutterButton.addEventListener('click', () => {
+                const context = photoCanvas.getContext('2d');
+                photoCanvas.width = videoElement.videoWidth;
+                photoCanvas.height = videoElement.videoHeight;
+                context.drawImage(videoElement, 0, 0, photoCanvas.width, photoCanvas.height);
+                videoElement.pause();
+                videoElement.style.display = 'none';
+                photoCanvas.style.display = 'block';
+                shutterButton.style.display = 'none';
+                switchCameraBtn.style.display = 'none';
+                sendButton.style.display = 'flex';
+            });
+
+
+            // --- Logique de la barre de saisie (inchangée) ---
+            chatTextInput.addEventListener('input', () => {
+                const hasText = chatTextInput.value.trim().length > 0;
+                chatDefaultButtons.style.display = hasText ? 'none' : 'inline-flex';
+                sendChatBtn.style.display = hasText ? 'inline-flex' : 'none';
+            });
+
+
+            // --- Logique de l'import d'image (inchangée, utilise URL.createObjectURL) ---
+
+            const displayImage = (index) => {
+                if (preloadedImageUrls[index]) {
+                    previewImage.src = preloadedImageUrls[index];
+                    previewImage.style.display = 'block';
+                    placeholderIcon.style.display = 'none';
+                    previewLoader.style.display = 'none'; 
+                    previewLoader.classList.remove('is-loading'); 
+                }
+            };
+
+            const resetPreview = () => {
+                preloadedImageUrls.forEach(url => URL.revokeObjectURL(url));
+
+                previewImage.src = '';
+                previewImage.style.display = 'none';
+                placeholderIcon.style.display = 'flex';
+                prevBtn.style.display = 'none';
+                nextBtn.style.display = 'none';
+                previewLoader.style.display = 'none'; 
+                previewLoader.classList.remove('is-loading'); 
+                preloadedImageUrls = []; 
+                currentImageIndex = 0;
+            };
+
+            fileUploadInput.addEventListener('change', (e) => {
+                const files = Array.from(e.target.files);
+                
+                resetPreview();
+
+                if (files.length === 0) {
+                    return;
+                }
+                
+                placeholderIcon.style.display = 'none';
+                previewImage.style.display = 'none';
+                prevBtn.style.display = 'none'; 
+                nextBtn.style.display = 'none';
+                previewLoader.style.display = 'block';
+                previewLoader.classList.add('is-loading');
+                
+                try {
+                    preloadedImageUrls = files.map(file => URL.createObjectURL(file));
+                    
+                    currentImageIndex = 0;
+                    displayImage(currentImageIndex); 
+
+                    if (preloadedImageUrls.length > 1) {
+                        prevBtn.style.display = 'block';
+                        nextBtn.style.display = 'block';
+                    } else {
+                        prevBtn.style.display = 'none';
+                        nextBtn.style.display = 'none';
+                    }
+                    
+                } catch (error) {
+                    console.error("Erreur lors de la création des ObjectURLs:", error);
+                    errorMsg.textContent = "Erreur lors du chargement d'une image.";
+                    errorMsg.style.display = 'block';
+                    resetPreview(); 
+                }
+            });
+
+            nextBtn.addEventListener('click', () => {
+                currentImageIndex = (currentImageIndex + 1) % preloadedImageUrls.length;
+                displayImage(currentImageIndex);
+            });
+
+            prevBtn.addEventListener('click', () => {
+                currentImageIndex = (currentImageIndex - 1 + preloadedImageUrls.length) % preloadedImageUrls.length;
+                displayImage(currentImageIndex);
+            });
+
+        });
+    </script>
+</body>
+</html>
